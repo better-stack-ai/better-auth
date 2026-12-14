@@ -44,14 +44,14 @@ describe("BTST package dependency alignment", () => {
 		);
 
 		for (const manifest of manifests) {
-			expect(manifest.version, manifest.name).toBe("3.0.2-beta.0");
+			expect(manifest.version, manifest.name).toBe("3.0.2");
 		}
 	});
 
 	it("includes the CLI in this coordinated major release", async () => {
 		const manifest = await readManifest("cli");
 
-		expect(manifest.version).toBe("3.0.2-beta.0");
+		expect(manifest.version).toBe("3.0.2");
 	});
 
 	/**

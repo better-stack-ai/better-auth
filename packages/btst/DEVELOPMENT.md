@@ -61,7 +61,7 @@ generated files belong in their source packages so the next sync preserves them.
 
 ### Version Alignment
 
-- `@btst/*@3.0.2-beta.0` tracks `better-auth@1.7.30` (see [migration guide](MIGRATION-3.md))
+- `@btst/*@3.0.2` tracks `better-auth@1.7.30` (see [migration guide](MIGRATION-3.md))
 - Minor `@btst` bump = minor `better-auth` bump (1.4→1.5 maps to 2.0→2.1)
 - Patch `@btst` cohort bump = patch `better-auth` bump only. The standalone
   `@btst/cli` may receive a CLI-only patch when database and adapter packages
