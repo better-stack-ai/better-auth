@@ -282,7 +282,7 @@ Better DB is a thin wrapper around Better Auth's database layer:
 - ❌ OAuth configurations
 - ❌ Authentication middleware
 
-Use the matching Better DB, adapter, and CLI versions. Release `3.0.2-beta.0` requires
+Use the matching Better DB, adapter, and CLI versions. Release `3.0.2` requires
 `better-auth@1.7.30`, `@better-auth/core@1.7.30` and `@better-auth/utils@0.5.2`.
 See the [migration guide](https://github.com/better-stack-ai/better-auth/blob/main/packages/btst/MIGRATION-3.md) for the upgrade steps.
 

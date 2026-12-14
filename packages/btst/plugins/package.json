@@ -1,6 +1,6 @@
 {
   "name": "@btst/plugins",
-  "version": "3.0.2-beta.0",
+  "version": "3.0.2",
   "description": "Plugin utilities and common plugins for btst",
   "type": "module",
   "license": "MIT",

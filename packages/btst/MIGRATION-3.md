@@ -1,10 +1,10 @@
 # Migrating to Better DB 3
 
-Upgrade the database, adapters, plugins, and CLI together to `3.0.2-beta.0`.
+Upgrade the database, adapters, plugins, and CLI together to `3.0.2`.
 Install the matching Better Auth dependencies in every consumer:
 
 ```sh
-pnpm add @btst/db@3.0.2-beta.0 better-auth@1.7.30 @better-auth/core@1.7.30 @better-auth/utils@0.5.2
+pnpm add @btst/db@3.0.2 better-auth@1.7.30 @better-auth/core@1.7.30 @better-auth/utils@0.5.2
 ```
 
 Use `@better-fetch/fetch@1.3.3` and `better-call@1.4.6` if your application
@@ -44,7 +44,7 @@ Consumer project aliases, environment loading, server-only module handling, and
 consumer-resolved Prisma/Drizzle dependencies remain supported.
 
 ```sh
-pnpm dlx @btst/cli@3.0.2-beta.0 generate --config ./lib/db.ts --output ./schema.ts --orm drizzle
+pnpm dlx @btst/cli@3.0.2 generate --config ./lib/db.ts --output ./schema.ts --orm drizzle
 ```
 
 The release remains ESM and CommonJS for the DB/adapters/plugins, and ESM for the
@@ -52,7 +52,7 @@ CLI. The CLI-only repair release path remains available for later patches.
 
 ## Better Auth 1.7.30
 
-Version 3.0.2-beta.0 uses exact Auth/core 1.7.30 and utils 0.5.2 peers.
+Version 3.0.2 uses exact Auth/core 1.7.30 and utils 0.5.2 peers.
 Applications that still use Auth 1.7.14 should stay on the 3.0.1 packages
 until they can upgrade these dependencies together.
 
