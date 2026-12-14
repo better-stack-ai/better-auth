@@ -2,7 +2,8 @@ import { defineDb } from "@btst/db";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { Kysely, SqliteDialect } from "kysely";
+import { Kysely, PostgresDialect, SqliteDialect, sql } from "kysely";
+import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import { createDrizzleAdapter } from "../../adapter-drizzle/src";
 import { createKyselyAdapter } from "../../adapter-kysely/src";
@@ -103,6 +104,48 @@ describe("published Auth adapter compatibility", () => {
 					where: [{ field: "title", value: "other" }],
 				}),
 			).toBe(1);
+		} finally {
+			await client.destroy();
+		}
+	});
+
+	/** @see https://github.com/better-auth/better-auth/pull/12530 */
+	it("round-trips JSON arrays through a PostgreSQL plugin field", async () => {
+		const db = defineDb({
+			artifact: {
+				modelName: "artifact",
+				fields: { items: { type: "json", required: true } },
+			},
+		});
+		const pool = new Pool({
+			connectionString:
+				process.env.DATABASE_URL_POSTGRES ??
+				"postgres://user:password@localhost:5433/better_auth",
+			max: 1,
+		});
+		const client = new Kysely({ dialect: new PostgresDialect({ pool }) });
+		try {
+			await sql`CREATE TEMP TABLE artifact (id TEXT PRIMARY KEY, items JSONB NOT NULL)`.execute(
+				client,
+			);
+			const adapter = createKyselyAdapter(client, db, { type: "postgres" })({});
+			const items = [{ name: "photo", size: 120 }];
+			const row = await adapter.create({
+				model: "artifact",
+				data: { items },
+			});
+			expect(row.items).toEqual(items);
+			await adapter.updateMany({
+				model: "artifact",
+				where: [{ field: "id", value: row.id }],
+				update: { items: [] },
+			});
+			expect(
+				await adapter.findOne({
+					model: "artifact",
+					where: [{ field: "id", value: row.id }],
+				}),
+			).toMatchObject({ items: [] });
 		} finally {
 			await client.destroy();
 		}

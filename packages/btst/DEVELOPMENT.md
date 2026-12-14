@@ -16,11 +16,11 @@ Better DB is a **thin wrapper** around Better Auth's database layer. This allows
 packages/btst/
 ├── db/                   # @btst/db — defineDb() DSL, types, plugin system
 ├── cli/                  # @btst/cli — schema generation CLI
-├── adapter-drizzle/      # @btst/adapter-drizzle — thin re-export
+├── adapter-drizzle/      # @btst/adapter-drizzle — vendored + wrapped
 ├── adapter-kysely/       # @btst/adapter-kysely — vendored + wrapped
-├── adapter-memory/       # @btst/adapter-memory — thin re-export
-├── adapter-mongodb/      # @btst/adapter-mongodb — thin re-export
-├── adapter-prisma/       # @btst/adapter-prisma — thin re-export
+├── adapter-memory/       # @btst/adapter-memory — vendored + wrapped
+├── adapter-mongodb/      # @btst/adapter-mongodb — vendored + wrapped
+├── adapter-prisma/       # @btst/adapter-prisma — vendored + wrapped
 ├── plugins/              # @btst/plugins — reusable table definitions
 ├── DEVELOPMENT.md        # this file
 └── README.md             # shared README (copied to each package on release)
@@ -33,7 +33,7 @@ packages/btst/
 - CLI wrapper that filters auth tables
 - Type utilities for better DX
 
-Everything else is a direct re-export from Better Auth.
+The adapter implementations come from the synced Better Auth workspace.
 
 ## Development Setup
 
@@ -53,27 +53,15 @@ pnpm turbo test --filter="./packages/btst/*"
 
 ## Key Principles
 
-### 1. Wrapper-First
+### Adapter wrappers
 
-**DO:** Re-export Better Auth functionality
-```typescript
-export * from "better-auth/adapters/prisma";
-```
+Keep Better DB helpers in the wrapper entry points. Use the sync script for
+the five standalone adapter implementations and the CLI generators. Changes to
+generated files belong in their source packages so the next sync preserves them.
 
-**DON'T:** Duplicate Better Auth logic
-```typescript
-export function createPrismaAdapter(prisma) {
-  // reimplemented logic — don't do this
-}
-```
+### Version Alignment
 
-### 2. Minimal Changes
-
-Only add what's necessary for the database-focused API. Everything else should be a direct re-export.
-
-### 3. Version Alignment
-
-- `@btst/*@3.0.1` tracks `better-auth@1.7.14` (see [migration guide](MIGRATION-3.md))
+- `@btst/*@3.0.2-beta.0` tracks `better-auth@1.7.30` (see [migration guide](MIGRATION-3.md))
 - Minor `@btst` bump = minor `better-auth` bump (1.4→1.5 maps to 2.0→2.1)
 - Patch `@btst` cohort bump = patch `better-auth` bump only. The standalone
   `@btst/cli` may receive a CLI-only patch when database and adapter packages
@@ -94,14 +82,8 @@ Only add what's necessary for the database-focused API. Everything else should b
 
 ### Adapters (`packages/btst/adapter-*/`)
 
-Most adapters are **thin re-exports** — they only contain:
-```typescript
-export * from "better-auth/adapters/prisma";
-```
-
-The exception is **`@btst/adapter-kysely`**, which is **vendored** because
-`@better-auth/kysely-adapter` is not bundled into the published `better-auth` package.
-Its source is synced by `scripts/sync-upstream.ts`.
+Each `src/index.ts` exports the synced adapter and its Better DB helper.
+The helper supplies the schema and preserves the caller's database settings.
 
 ### CLI (`packages/btst/cli/`)
 
@@ -126,24 +108,11 @@ Its source is synced by `scripts/sync-upstream.ts`.
 The `scripts/sync-upstream.ts` script copies specific files from upstream into `@btst` packages.
 For the full step-by-step runbook, see [WEEKLY-SYNC-UPSTREAM.md](../../WEEKLY-SYNC-UPSTREAM.md).
 
-### What Gets Synced
-
-| Source (monorepo path) | Destination | Notes |
-|------------------------|-------------|-------|
-| `packages/kysely-adapter/src/` | `packages/btst/adapter-kysely/src/` | Vendored; source moved here in v1.5.4 |
-| `packages/cli/src/generators/` | `packages/btst/cli/src/generators/` | drizzle.ts, prisma.ts, kysely.ts, types.ts |
-| `packages/cli/src/utils/` | `packages/btst/cli/src/utils/` | get-package-info.ts, helper.ts |
-
-> **v1.5.4 change:** The Kysely adapter was extracted from
-> `packages/better-auth/src/adapters/kysely-adapter/` into a standalone
-> `packages/kysely-adapter/` package (published as `@better-auth/kysely-adapter`).
-> The sync script was updated to point to the new location.
-
 ### Running the Sync
 
-The complete fork source tree is synced to the stable upstream tag `v1.7.14`.
+The complete fork source tree is synced to the stable upstream tag `v1.7.30`.
 The script vendors files from that local source tree. BTST development dependencies
-use the workspace Auth/core packages at `1.7.14` and the utils `0.5.1` catalog entry,
+use the workspace Auth/core packages at `1.7.30` and the utils `0.5.2` catalog entry,
 matching the exact published peer versions used by consumers.
 
 ```bash
@@ -154,40 +123,9 @@ The fork’s memory adapter source retains BTST’s timestamp equality patch for
 isolated transaction snapshots. Sync copies that fix into the BTST adapter; the
 existing regression test covers this behavior.
 
-The script will print which files it copied and whether import patches were applied.
-It **validates all source paths first** and fails with a clear error if any are missing
-(which means the upstream restructured something that needs a script update).
-
-### Import Transforms Applied
-
-The sync script applies two categories of transforms:
-
-1. **`@better-auth/core` → published equivalents** (in vendored kysely adapter):
-   - `@better-auth/core` → `better-auth/types`
-   - `@better-auth/core/db/adapter` → `better-auth/adapters`
-   - `@better-auth/core/utils/string` → `./utils/string` (local file in adapter-kysely)
-
-2. **`@better-auth/core/utils/string` → local utility** (in CLI generators):
-   - `@better-auth/core/utils/string` → `../utils/string`
-
-Files that received patches are marked with `⚠️ AUTO-GENERATED WITH PATCHES` headers.
-
-### When Better Auth Updates
-
-1. Fetch upstream and check what changed:
-   ```bash
-   git fetch upstream
-   git diff --name-only HEAD..upstream/main -- packages/kysely-adapter/ packages/cli/src/generators/ packages/cli/src/utils/
-   ```
-2. Merge `upstream/main` and resolve conflicts (accept upstream for all non-btst files)
-3. Check if `sync-upstream.ts` source paths still exist — run the script and read errors
-4. Update `sync-upstream.ts` if new files were added or paths changed
-5. Run `pnpm --filter @btst/cli exec tsx ../../../scripts/sync-upstream.ts`
-6. Fix any import issues in `@btst` custom files that reference synced exports (e.g. if a function is renamed)
-7. Update snapshot tests: `cd packages/btst/cli && pnpm vitest run -u`
-8. Bump all `@btst` versions and `peerDependencies`
-9. Build and test: `pnpm turbo build --filter="./packages/btst/*" && pnpm turbo test --filter="./packages/btst/*"`
-10. See [WEEKLY-SYNC-UPSTREAM.md](../../WEEKLY-SYNC-UPSTREAM.md) for the full runbook
+The script validates all source paths and copies the files with a generated
+header. Imports use the matching published Core exports, including
+`@better-auth/core/utils/string` in the Kysely adapter and CLI generators.
 
 ### `pnpm-workspace.yaml` Catalog
 
@@ -246,6 +184,7 @@ pnpm turbo test --continue --filter="./packages/btst/*"
 | `@btst/adapter-memory` tests | ✅ | ✅ |
 | `@btst/cli` schema-conversion.test.ts | ✅ | ✅ |
 | `@btst/cli` generate-all-orms.test.ts | ✅ (SQLite) | ✅ (all DBs) |
+| `@btst/cli` adapter-upgrade.test.ts | PostgreSQL required for JSON arrays | ✅ |
 | `@btst/cli` e2e-cli.test.ts | ❌ (no DB) | ✅ |
 
 ## Release Process
@@ -340,7 +279,6 @@ All `@btst/*` packages share `packages/btst/README.md`:
 | Issue | Cause | Solution |
 |-------|-------|----------|
 | `pnpm install` fails with `CATALOG_ENTRY_NOT_FOUND` | Upstream removed an entry from `pnpm-workspace.yaml` catalog | Add the missing entry (`unbuild`, `vitest`) back to the `catalog:` block |
-| Build fails: `Could not resolve "../utils/string"` | Kysely adapter's `capitalizeFirstLetter` import not resolving | Check `packages/btst/adapter-kysely/src/utils/string.ts` exists |
 | Build fails: `X is not exported by "kysely.ts"` | Upstream renamed a generator function | Update `src/generators/index.ts` to use the new name |
 | Sync script fails: `Source directory not found` | Upstream restructured a package (e.g. moved kysely adapter) | Update the `from` path in `COPY_CONFIGS` in `scripts/sync-upstream.ts` |
 | Snapshot test failures after sync | Generator output changed upstream | Run `cd packages/btst/cli && pnpm vitest run -u` to update snapshots |

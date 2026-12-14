@@ -11,17 +11,20 @@ import {
 } from "../../../../scripts/btst-cli-release-plan";
 
 describe("createBtstCliReleasePlan", () => {
-	it("selects only @btst/cli for a CLI release", () => {
+	it.each([
+		["3.0.1", "latest"],
+		["3.0.2-beta.0", "beta"],
+	])("selects only @btst/cli for version %s", (version, npmTag) => {
 		expect(
-			createBtstCliReleasePlan("btst-cli-v3.0.1", {
+			createBtstCliReleasePlan(`btst-cli-v${version}`, {
 				name: "@btst/cli",
-				version: "3.0.1",
+				version,
 			}),
 		).toEqual({
 			packageDirectory: BTST_CLI_PACKAGE_DIRECTORY,
 			packageName: "@btst/cli",
-			version: "3.0.1",
-			npmTag: "latest",
+			version,
+			npmTag,
 		});
 	});
 
@@ -51,6 +54,9 @@ describe("createBtstCliReleasePlan", () => {
 		const temporaryDirectory = mkdtempSync(
 			join(tmpdir(), "btst-cli-release-plan-"),
 		);
+		const { version }: { version: string } = JSON.parse(
+			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+		);
 		const githubOutput = join(temporaryDirectory, "github-output");
 
 		try {
@@ -62,7 +68,7 @@ describe("createBtstCliReleasePlan", () => {
 					"exec",
 					"tsx",
 					"../../../scripts/btst-cli-release-plan.ts",
-					"btst-cli-v3.0.1",
+					`btst-cli-v${version}`,
 				],
 				{
 					cwd: repositoryRoot,
@@ -76,8 +82,8 @@ describe("createBtstCliReleasePlan", () => {
 				[
 					"package_directory=packages/btst/cli",
 					"package_name=@btst/cli",
-					"version=3.0.1",
-					"npm_tag=latest",
+					`version=${version}`,
+					`npm_tag=${version.split("-")[1]?.split(".")[0] ?? "latest"}`,
 					"",
 				].join("\n"),
 			);

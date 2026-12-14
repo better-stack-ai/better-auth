@@ -34,7 +34,7 @@ The sync script vendors files from upstream standalone adapter packages into `@b
 | `packages/prisma-adapter/src/` | `packages/btst/adapter-prisma/src/` | Full prisma adapter implementation |
 | `packages/memory-adapter/src/` | `packages/btst/adapter-memory/src/` | Full memory adapter implementation |
 | `packages/mongo-adapter/src/` | `packages/btst/adapter-mongodb/src/` | Full mongodb adapter implementation |
-| `packages/kysely-adapter/src/` | `packages/btst/adapter-kysely/src/` | Kysely adapter with import patches (`@better-auth/core/utils` → local utility) |
+| `packages/kysely-adapter/src/` | `packages/btst/adapter-kysely/src/` | Full Kysely adapter implementation |
 | `packages/cli/src/generators/` | `packages/btst/cli/src/generators/` | Drizzle, Prisma, Kysely schema generators |
 | `packages/cli/src/utils/` | `packages/btst/cli/src/utils/` | Package detection utility and helpers |
 
@@ -145,7 +145,7 @@ git commit -m "chore: merge upstream better-auth ${TAG}"
 Before running the sync script, verify the source paths it references still exist in the newly merged code:
 
 ```bash
-pnpm tsx scripts/sync-upstream.ts 2>&1 | head -20
+pnpm --filter @btst/cli exec tsx ../../../scripts/sync-upstream.ts 2>&1 | head -20
 ```
 
 If you see `❌ Source directory not found` or `❌ Source file not found`, the upstream structure changed. Common changes to watch for:
@@ -159,14 +159,14 @@ If you see `❌ Source directory not found` or `❌ Source file not found`, the 
      packages/cli/src/utils/
   ```
 - **Adapter directory location changed** — if an adapter moves (e.g. kysely moved from `packages/better-auth/src/adapters/kysely-adapter/` to `packages/kysely-adapter/src/` in v1.5.4), update the `from` path in `COPY_CONFIGS`.
-- **Import path changes** — if upstream changes an internal import (e.g. `@better-auth/core/utils` → `@better-auth/core/utils/string`), update the `transformImports` regex in the relevant config block.
+- **Import path changes** — verify that the pinned npm packages export every subpath the adapters and generators use, including `@better-auth/core/utils/string`.
 
-See the `COPY_CONFIGS` array in `scripts/sync-upstream.ts` for the exact paths and transforms being applied.
+See the `COPY_CONFIGS` array in `scripts/sync-upstream.ts` for the exact paths copied.
 
 ### 6. Run the sync script
 
 ```bash
-pnpm tsx scripts/sync-upstream.ts
+pnpm --filter @btst/cli exec tsx ../../../scripts/sync-upstream.ts
 ```
 
 Expected output:
@@ -175,7 +175,7 @@ Expected output:
 🔄 Syncing upstream files to @btst packages...
 ✅ All source files found
 📦 packages/kysely-adapter/src → adapter-kysely/src/
-  kysely-adapter.ts   ✨ Patches applied
+  kysely-adapter.ts
   ...
 📦 packages/cli/src/generators → generators/
   ...
@@ -371,10 +371,6 @@ Tag convention: `btst-v2.1.0` → published as `latest`
 - **`UD` conflicts need `git rm`, not `--theirs`** — when upstream deletes a file that we modified, `git checkout --theirs` fails because "their" version doesn't exist. You must use `git rm -f <file>` instead.
 
 - **`scripts/sync-upstream.ts` may need updating between major/minor releases** — upstream occasionally restructures packages. Always validate the script runs cleanly (step 5) before trusting its output. The script itself will fail early and tell you exactly which source path is missing.
-
-- **The `transformImports` regexes in `sync-upstream.ts` track internal upstream import paths** — if upstream reorganises its own internals (e.g. `@better-auth/core/utils` became `@better-auth/core/utils/string` in v1.5.4), the regex must be updated to match the new path, or the vendored files will have broken imports that fail at build time.
-
-- **`d1-sqlite-dialect.ts` was added in v1.5.4** — if the kysely adapter gains new files in future releases, check `packages/kysely-adapter/src/` after the merge and add any new files to the `files` array in `sync-upstream.ts`.
 
 - **Docs conflicts are noise** — the `docs/` directory changes every release (new MDX pages, sidebar changes, component restructures). Always accept upstream's version; we don't host the docs.
 
