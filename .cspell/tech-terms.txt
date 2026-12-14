@@ -9,6 +9,7 @@ seqno
 MyISAM
 attnum
 attrelid
+atttypid
 indisunique
 indisvalid
 indexrelid
@@ -88,3 +89,4 @@ isready
 orms
 anthropics
 ECONNREFUSED
+trixie

@@ -44,14 +44,14 @@ describe("BTST package dependency alignment", () => {
 		);
 
 		for (const manifest of manifests) {
-			expect(manifest.version, manifest.name).toBe("3.0.1");
+			expect(manifest.version, manifest.name).toBe("3.0.2-beta.0");
 		}
 	});
 
 	it("includes the CLI in this coordinated major release", async () => {
 		const manifest = await readManifest("cli");
 
-		expect(manifest.version).toBe("3.0.1");
+		expect(manifest.version).toBe("3.0.2-beta.0");
 	});
 
 	/**
@@ -68,9 +68,9 @@ describe("BTST package dependency alignment", () => {
 			"@better-auth/utils",
 		);
 		expect(dbManifest.peerDependencies).toMatchObject({
-			"@better-auth/core": "1.7.14",
-			"@better-auth/utils": "0.5.1",
-			"better-auth": "1.7.14",
+			"@better-auth/core": "1.7.30",
+			"@better-auth/utils": "0.5.2",
+			"better-auth": "1.7.30",
 		});
 		expect(dbManifest.devDependencies).toMatchObject({
 			"@better-auth/core": "workspace:*",
@@ -84,15 +84,15 @@ describe("BTST package dependency alignment", () => {
 					"utf8",
 				),
 			) as PackageManifest;
-			expect(manifest.version).toBe("1.7.14");
+			expect(manifest.version).toBe("1.7.30");
 		}
 
 		for (const directory of betterAuthConsumers) {
 			const manifest = await readManifest(directory);
 			expect(manifest.peerDependencies, manifest.name).toMatchObject({
-				"@better-auth/core": "1.7.14",
-				"@better-auth/utils": "0.5.1",
-				"better-auth": "1.7.14",
+				"@better-auth/core": "1.7.30",
+				"@better-auth/utils": "0.5.2",
+				"better-auth": "1.7.30",
 			});
 		}
 	});

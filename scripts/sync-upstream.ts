@@ -15,11 +15,10 @@
  * - Memory adapter (packages/memory-adapter/src/ → packages/btst/adapter-memory/src/)
  * - MongoDB adapter (packages/mongo-adapter/src/ → packages/btst/adapter-mongodb/src/)
  * - Kysely adapter (packages/kysely-adapter/src/ → packages/btst/adapter-kysely/src/)
- *   Kysely also needs import patches to replace @better-auth/core/utils with a local utility.
  * - CLI generators (Drizzle, Kysely, Prisma schema generators)
  * - CLI utilities
  *
- * Run: pnpm tsx scripts/sync-upstream.ts
+ * Run: pnpm --filter @btst/cli exec tsx ../../../scripts/sync-upstream.ts
  */
 
 import { existsSync } from "node:fs";
@@ -42,28 +41,11 @@ const HEADER_COMMENT = `/**
 
 `;
 
-const HEADER_COMMENT_WITH_PATCHES = `/**
- * ⚠️ AUTO-GENERATED WITH PATCHES - DO NOT MODIFY
- *
- * This file is automatically copied from better-auth with patches applied.
- * Source: {SOURCE_PATH}
- *
- * Patches applied:
- * - @better-auth/core/utils imports replaced with local ../utils/string
- *   (avoids dependency issues with published @better-auth/core package)
- *
- * To update: run \`pnpm sync-upstream\`
- * Any manual changes will be overwritten.
- */
-
-`;
-
 interface CopyConfig {
 	from: string;
 	to: string;
 	files?: string[];
 	recursive?: boolean;
-	transformImports?: (content: string, sourcePath: string) => string;
 }
 
 const ROOT = path.resolve(__dirname, "..");
@@ -106,7 +88,6 @@ const COPY_CONFIGS: CopyConfig[] = [
 	},
 
 	// Kysely Adapter - vendored from the standalone @better-auth/kysely-adapter package.
-	// Also needs import patches to replace @better-auth/core/utils with a local utility.
 	{
 		from: "packages/kysely-adapter/src",
 		to: "packages/btst/adapter-kysely/src",
@@ -122,14 +103,6 @@ const COPY_CONFIGS: CopyConfig[] = [
 			"schema-check.ts",
 			"sqlite-introspector.ts",
 		],
-		transformImports: (content: string) => {
-			// Map @better-auth/core subpath imports to their published equivalents.
-			// Note: @better-auth/core/utils/string (v1.5.4+) replaces the old /utils path.
-			return content.replace(
-				/import\s*\{\s*capitalizeFirstLetter\s*\}\s*from\s*["']@better-auth\/core\/utils(?:\/string)?["'];?/g,
-				'import { capitalizeFirstLetter } from "./utils/string";',
-			);
-		},
 	},
 
 	// CLI Generators
@@ -138,14 +111,6 @@ const COPY_CONFIGS: CopyConfig[] = [
 		from: "packages/cli/src/generators",
 		to: "packages/btst/cli/src/generators",
 		files: ["drizzle.ts", "prisma.ts", "kysely.ts", "types.ts"],
-		transformImports: (content: string) => {
-			// Replace @better-auth/core/utils import with local string utility.
-			// Matches both the old /utils path (pre-v1.5.4) and the new /utils/string path.
-			return content.replace(
-				/import\s*\{\s*capitalizeFirstLetter\s*\}\s*from\s*["']@better-auth\/core\/utils(?:\/string)?["'];?/g,
-				'import { capitalizeFirstLetter } from "../utils/string";',
-			);
-		},
 	},
 
 	// CLI Utils (required by generators)
@@ -153,7 +118,6 @@ const COPY_CONFIGS: CopyConfig[] = [
 		from: "packages/cli/src/utils",
 		to: "packages/btst/cli/src/utils",
 		files: ["get-package-info.ts", "helper.ts"],
-		// No transform needed - files already use proper package imports
 	},
 ];
 
@@ -168,37 +132,13 @@ async function copyFile(config: CopyConfig, file: string) {
 		return;
 	}
 
-	const originalContent = await fs.readFile(sourcePath, "utf-8");
-	let content = originalContent;
-
-	// Apply transform if provided
-	const wasTransformed =
-		config.transformImports &&
-		config.transformImports(content, path.relative(ROOT, sourcePath)) !==
-			content;
-
-	if (config.transformImports) {
-		content = config.transformImports(content, path.relative(ROOT, sourcePath));
-	}
-
-	// Add header comment with source path
-	// Use patched header if transforms were applied
-	const relativeSourcePath = path.relative(ROOT, sourcePath);
-	const headerTemplate = wasTransformed
-		? HEADER_COMMENT_WITH_PATCHES
-		: HEADER_COMMENT;
-	const header = headerTemplate.replace("{SOURCE_PATH}", relativeSourcePath);
-	content = header + content;
-
-	// Ensure destination directory exists
+	const content = await fs.readFile(sourcePath, "utf-8");
+	const header = HEADER_COMMENT.replace(
+		"{SOURCE_PATH}",
+		path.relative(ROOT, sourcePath),
+	);
 	await fs.mkdir(path.dirname(destPath), { recursive: true });
-
-	// Write file
-	await fs.writeFile(destPath, content, "utf-8");
-
-	if (wasTransformed) {
-		console.log(`    ✨ Patches applied`);
-	}
+	await fs.writeFile(destPath, header + content, "utf-8");
 }
 
 async function validateSources() {
@@ -235,9 +175,6 @@ async function validateSources() {
 
 async function syncFiles() {
 	console.log("🔄 Syncing upstream files to @btst packages...\n");
-	console.log(
-		"📝 Note: Most adapters are simple re-exports, except Kysely (not exported by better-auth)\n",
-	);
 
 	await validateSources();
 
@@ -263,12 +200,8 @@ async function syncFiles() {
 	console.log("  • Prisma adapter vendored from @better-auth/prisma-adapter");
 	console.log("  • Memory adapter vendored from @better-auth/memory-adapter");
 	console.log("  • MongoDB adapter vendored from @better-auth/mongo-adapter");
-	console.log(
-		"  • Kysely adapter vendored (with @better-auth/core/utils → local utility patch)",
-	);
-	console.log(
-		"  • CLI generators synced (with @better-auth/core/utils → local utility patch)",
-	);
+	console.log("  • Kysely adapter vendored from @better-auth/kysely-adapter");
+	console.log("  • CLI generators synced");
 	console.log("  • CLI utils synced");
 	console.log("\nNext steps:");
 	console.log("  1. Review the generated files");
